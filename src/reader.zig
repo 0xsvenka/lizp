@@ -47,9 +47,19 @@ pub const Reader = struct {
         }
     }
 
-    fn is_delimiter(ch: u8) bool {
+    fn isDelimiter(ch: u8) bool {
         return std.ascii.isWhitespace(ch) or
             ch == '(' or ch == ')' or ch == '\'';
+    }
+
+    /// Returns true if the next character exists and is `.`,
+    /// followed by EOF or delimiter;
+    /// in other words, if it's the dotted pair notation.
+    fn isAtDot(self: *const Reader) bool {
+        if (self.peek() != '.') return false;
+        const next_pos = self.pos + 1;
+        return next_pos >= self.source.len or
+            isDelimiter(self.source[next_pos]);
     }
 
     /// If the reader is already at EOF, returns `ReaderError.UnexpectedEOF`.
@@ -66,22 +76,13 @@ pub const Reader = struct {
             '\'' => {
                 return self.parseQuote();
             },
-            '.' => {
-                const next_pos = self.pos + 1;
-                if (next_pos >= self.source.len or
-                    is_delimiter(self.source[next_pos]))
-                {
-                    // a single dot
-                    return ReaderError.UnexpectedChar;
-                } else {
-                    // must be a symbol
-                    return self.parseSymbol();
-                }
-            },
             '0'...'9' => {
                 return self.parseInteger();
             },
             else => {
+                if (self.isAtDot()) {
+                    return ReaderError.UnexpectedChar;
+                }
                 return self.parseSymbol();
             },
         }
@@ -120,7 +121,7 @@ pub const Reader = struct {
         const start = self.pos;
         self.advance();
         while (self.peek()) |ch| {
-            if (is_delimiter(ch)) break;
+            if (isDelimiter(ch)) break;
             self.advance();
         }
         return self.gardener.makeSymbol(self.source[start..self.pos]);
@@ -153,6 +154,27 @@ pub const Reader = struct {
         try testing.expectEqual(32767, n.integer);
     }
 
+    fn buildList(
+        self: *Reader,
+        cars: []const *LispObject,
+        cdr: *LispObject,
+    ) Error!*LispObject {
+        var i = cars.len;
+        var obj = cdr;
+        while (i > 0) {
+            i -= 1;
+            obj = try self.gardener.makePair(cars[i], obj);
+        }
+        return obj;
+    }
+
+    fn expect(self: *Reader, expected: u8) Error!void {
+        self.skipWhitespace();
+        const ch = self.peek() orelse return ReaderError.UnexpectedEOF;
+        if (ch != expected) return ReaderError.UnexpectedChar;
+        self.advance();
+    }
+
     /// Assumes the next character is `(`.
     fn parseParen(self: *Reader) Error!*LispObject {
         self.advance();
@@ -162,52 +184,19 @@ pub const Reader = struct {
         while (true) {
             self.skipWhitespace();
             const ch = self.peek() orelse return ReaderError.UnexpectedEOF;
-            switch (ch) {
-                ')' => {
-                    self.advance();
-                    var i = cars.items.len;
-                    var obj = self.gardener.makeNil();
-                    while (i > 0) {
-                        i -= 1;
-                        obj = try self.gardener.makePair(cars.items[i], obj);
-                    }
-                    return obj;
-                },
-                '.' => {
-                    const next_pos = self.pos + 1;
-                    if (next_pos >= self.source.len) {
-                        return ReaderError.UnexpectedEOF;
-                    } else if (is_delimiter(self.source[next_pos])) {
-                        // a single dot
-                        self.advance();
-
-                        if (cars.items.len == 0) return ReaderError.UnexpectedChar;
-
-                        const cdr = try self.nextObject();
-
-                        self.skipWhitespace();
-                        const next_ch = self.peek() orelse return ReaderError.UnexpectedEOF;
-                        if (next_ch != ')') return ReaderError.UnexpectedChar;
-                        self.advance();
-
-                        var i = cars.items.len;
-                        var obj = cdr;
-                        while (i > 0) {
-                            i -= 1;
-                            obj = try self.gardener.makePair(cars.items[i], obj);
-                        }
-                        return obj;
-                    } else {
-                        // must be a symbol
-                        const next_obj = try self.parseSymbol();
-                        try cars.append(self.gardener.allocator, next_obj);
-                    }
-                },
-                else => {
-                    const next_obj = try self.nextObject();
-                    try cars.append(self.gardener.allocator, next_obj);
-                },
+            if (ch == ')') {
+                self.advance();
+                return self.buildList(cars.items, self.gardener.makeNil());
             }
+            if (self.isAtDot()) {
+                self.advance();
+                if (cars.items.len == 0) return ReaderError.UnexpectedChar;
+                const cdr = try self.nextObject();
+                try self.expect(')');
+                return self.buildList(cars.items, cdr);
+            }
+            const obj = try self.nextObject();
+            try cars.append(self.gardener.allocator, obj);
         }
     }
 
