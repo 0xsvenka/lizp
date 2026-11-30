@@ -8,6 +8,7 @@ const LispObject = lisp.LispObject;
 pub const ReaderError = error{
     UnexpectedChar,
     UnexpectedEOF,
+    IntegerOverflow, // TODO: support arbitrarily large integers
 };
 
 pub const Error = ReaderError || Gardener.Error;
@@ -77,6 +78,9 @@ pub const Reader = struct {
                     return self.parseSymbol();
                 }
             },
+            '0'...'9' => {
+                return self.parseInteger();
+            },
             else => {
                 return self.parseSymbol();
             },
@@ -124,6 +128,33 @@ pub const Reader = struct {
             self.advance();
         }
         return self.gardener.makeSymbol(self.source[start..self.pos]);
+    }
+
+    /// Assumes the next character is among `0` to `9`.
+    fn parseInteger(self: *Reader) Error!*LispObject {
+        const first_ch = self.source[self.pos];
+        const first_digit = first_ch - '0';
+        var result: i64 = first_digit;
+        self.advance();
+        while (self.peek()) |ch| {
+            if (ch < '0' or ch > '9') break;
+            const digit = ch - '0';
+            result = result * 10 + digit;
+            // integer limit :(
+            if (result > 1000000) return ReaderError.IntegerOverflow;
+            self.advance();
+        }
+        return self.gardener.makeInteger(result);
+    }
+
+    test parseInteger {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "00000000000032767");
+
+        const n = try reader.parseInteger();
+        try testing.expectEqual(32767, n.integer);
     }
 
     /// Assumes the next character is `(`.
