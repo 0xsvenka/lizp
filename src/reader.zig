@@ -106,17 +106,13 @@ pub const Reader = struct {
         var reader = Reader.init(&gardener, "'a");
 
         const quote_a = try reader.parseQuote();
-        try testing.expect(quote_a.* == .pair);
+        const quote = quote_a.pair.car;
+        const a = quote_a.pair.cdr.pair.car;
+        const nil = quote_a.pair.cdr.pair.cdr;
 
-        try testing.expect(quote_a.pair.car.* == .symbol);
-        try testing.expectEqualStrings("quote", quote_a.pair.car.symbol);
-
-        try testing.expect(quote_a.pair.cdr.* == .pair);
-
-        try testing.expect(quote_a.pair.cdr.pair.car.* == .symbol);
-        try testing.expectEqualStrings("a", quote_a.pair.cdr.pair.car.symbol);
-
-        try testing.expect(quote_a.pair.cdr.pair.cdr.* == .nil);
+        try testing.expectEqualStrings("quote", quote.symbol);
+        try testing.expectEqualStrings("a", a.symbol);
+        try testing.expect(nil.* == .nil);
     }
 
     /// Assumes the next character starts a symbol.
@@ -192,6 +188,7 @@ pub const Reader = struct {
                         self.skipWhitespace();
                         const next_ch = self.peek() orelse return ReaderError.UnexpectedEOF;
                         if (next_ch != ')') return ReaderError.UnexpectedChar;
+                        self.advance();
 
                         var i = cars.items.len;
                         var obj = cdr;
@@ -212,6 +209,105 @@ pub const Reader = struct {
                 },
             }
         }
+    }
+
+    test "parseParen parses empty parens" {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "()");
+
+        const nil = try reader.parseParen();
+        try testing.expect(nil.* == .nil);
+    }
+
+    test "parseParen parses single-item list" {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "(1)");
+
+        const list = try reader.parseParen();
+        const foo = list.pair.car;
+        const nil = list.pair.cdr;
+
+        try testing.expectEqual(1, foo.integer);
+        try testing.expect(nil.* == .nil);
+    }
+
+    test "parseParen parses dotted pair" {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "( foo . bar )");
+
+        const list = try reader.parseParen();
+        const foo = list.pair.car;
+        const bar = list.pair.cdr;
+
+        try testing.expectEqualStrings("foo", foo.symbol);
+        try testing.expectEqualStrings("bar", bar.symbol);
+    }
+
+    test "parseParen parses nested list" {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "(foo (foo .bar) . bar)");
+
+        const list = try reader.parseParen();
+        const foo = list.pair.car;
+        const nested = list.pair.cdr.pair.car;
+        const nested_foo = nested.pair.car;
+        const nested_bar = nested.pair.cdr.pair.car;
+        const nested_nil = nested.pair.cdr.pair.cdr;
+        const bar = list.pair.cdr.pair.cdr;
+
+        try testing.expectEqualStrings("foo", foo.symbol);
+        try testing.expect(foo == nested_foo);
+        try testing.expectEqualStrings(".bar", nested_bar.symbol);
+        try testing.expect(nested_nil.* == .nil);
+        try testing.expectEqualStrings("bar", bar.symbol);
+    }
+
+    test "parseParen fails: missing right paren" {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "(foo (1 . 2) ");
+
+        const err = reader.parseParen();
+        try testing.expectError(ReaderError.UnexpectedEOF, err);
+    }
+
+    test "parseParen fails: no car before dot" {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "(. bar)");
+
+        const err = reader.parseParen();
+        try testing.expectError(ReaderError.UnexpectedChar, err);
+    }
+
+    test "parseParen fails: no cdr after dot" {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "(foo .)");
+
+        const err = reader.parseParen();
+        try testing.expectError(ReaderError.UnexpectedChar, err);
+    }
+
+    test "parseParen fails: multiple cdrs after dot" {
+        const gpa = testing.allocator;
+        var gardener = Gardener.init(gpa);
+        defer gardener.deinit();
+        var reader = Reader.init(&gardener, "(foo . 1 2)");
+
+        const err = reader.parseParen();
+        try testing.expectError(ReaderError.UnexpectedChar, err);
     }
 };
 

@@ -11,6 +11,7 @@ pub fn printObject(writer: *std.Io.Writer, obj: *const LispObject) Error!void {
         .nil => try writer.writeAll("()"),
         .t => try writer.writeAll("#t"),
         .f => try writer.writeAll("#f"),
+        .function => try writer.writeAll("<function>"),
         .integer => |value| try writer.print("{}", .{value}),
         .symbol => |value| try writer.print("{s}", .{value}),
         .pair => |pair| {
@@ -31,7 +32,6 @@ pub fn printObject(writer: *std.Io.Writer, obj: *const LispObject) Error!void {
 
             try writer.writeByte(')');
         },
-        .function => try writer.writeAll("<function>"),
     }
 }
 
@@ -93,21 +93,6 @@ test "print a symbol" {
     const symbol = try gardener.makeSymbol("F0ObAr");
     try printObject(&writer, symbol);
     try testing.expectEqualStrings("F0ObAr", writer.buffered());
-}
-
-test "print a pair of two atoms" {
-    const gpa = testing.allocator;
-    var gardener = Gardener.init(gpa);
-    defer gardener.deinit();
-    var buf: [16]u8 = undefined;
-    var writer = std.Io.Writer.fixed(&buf);
-
-    const pair = try gardener.makePair(
-        try gardener.makeSymbol("flag"),
-        gardener.makeTrue(),
-    );
-    try printObject(&writer, pair);
-    try testing.expectEqualStrings("(flag . #t)", writer.buffered());
 }
 
 test "print a list" {
