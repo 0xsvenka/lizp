@@ -1,5 +1,5 @@
-//! Owner of all Lisp objects; responsible for their planting (allocation)
-//! and reaping (garbage collection).
+//! Owner of all Lisp objects and environments.
+//! Responsible for their planting (allocation) and reaping (garbage collection).
 //!
 //! The instance of `Gardener` should be unique and long-lived.
 
@@ -14,10 +14,14 @@ const LispObject = lisp.LispObject;
 const Gardener = @This();
 
 allocator: std.mem.Allocator,
-/// Objects dynamically allocated by this `Gardener` instance.
-/// Not including symbols, which are managed by `symbol_table`.
-allocated_objs: std.AutoHashMap(*const LispObject, void),
 symbol_table: SymbolTable,
+/// This field tracks `LispObject`s that are dynamically allocated by the `Gardener`.
+/// Not including symbols, which are managed by `symbol_table`.
+/// Used for GC purpose.
+objs: std.AutoHashMap(*const LispObject, void),
+/// This field tracks `Env`s that are dynamically allocated by the `Gardener`.
+/// Used for GC purpose.
+envs: std.AutoHashMap(*Env, void),
 
 nil: LispObject = .nil,
 t: LispObject = .t,
@@ -26,30 +30,48 @@ f: LispObject = .f,
 pub fn init(allocator: std.mem.Allocator) Gardener {
     return .{
         .allocator = allocator,
-        .allocated_objs = .init(allocator),
         .symbol_table = .init(allocator),
+        .objs = .init(allocator),
+        .envs = .init(allocator),
     };
 }
 
 pub fn deinit(self: *Gardener) void {
-    self.symbol_table.deinit();
-
-    var iter = self.allocated_objs.iterator();
-    while (iter.next()) |entry| {
-        const obj = entry.key_ptr.*;
-        self.allocator.destroy(obj);
+    var envs_iter = self.envs.keyIterator();
+    while (envs_iter.next()) |ptr| {
+        const env = ptr.*;
+        env.deinit();
+        self.allocator.destroy(env);
     }
+    self.envs.deinit();
 
-    self.allocated_objs.deinit();
+    var objs_iter = self.objs.keyIterator();
+    while (objs_iter.next()) |ptr| {
+        self.allocator.destroy(ptr.*);
+    }
+    self.objs.deinit();
+
+    self.symbol_table.deinit();
+}
+
+pub fn makeEnv(self: *Gardener, parent: ?*Env) Error!*Env {
+    const ptr = try self.allocator.create(Env);
+    errdefer self.allocator.destroy(ptr);
+
+    ptr.* = .init(self.allocator, parent);
+    errdefer ptr.deinit();
+
+    try self.envs.put(ptr, {});
+    return ptr;
 }
 
 fn allocateObject(self: *Gardener, obj: LispObject) Error!*LispObject {
     const ptr = try self.allocator.create(LispObject);
     errdefer self.allocator.destroy(ptr);
 
-    try self.allocated_objs.put(ptr, {});
-
     ptr.* = obj;
+
+    try self.objs.put(ptr, {});
     return ptr;
 }
 
@@ -156,12 +178,11 @@ const SymbolTable = struct {
             self.allocator.destroy(symbol);
             self.allocator.free(name);
         }
-
         self.symbols_by_name.deinit();
     }
 
     /// Returns the unique symbol of the given name,
-    /// allocating the symbol if not already present.
+    /// allocating the symbol if it doesn't exist yet.
     fn intern(self: *SymbolTable, name: []const u8) Error!*LispObject {
         if (self.symbols_by_name.get(name)) |symbol| {
             return symbol;
@@ -173,9 +194,9 @@ const SymbolTable = struct {
         const symbol = try self.allocator.create(LispObject);
         errdefer self.allocator.destroy(symbol);
 
-        try self.symbols_by_name.put(name_owned, symbol);
-
         symbol.* = .{ .symbol = name_owned };
+
+        try self.symbols_by_name.put(name_owned, symbol);
         return symbol;
     }
 };

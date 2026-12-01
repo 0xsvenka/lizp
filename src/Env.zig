@@ -72,53 +72,51 @@ test Env {
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
 
-    var parent_env = Env.init(gpa, null);
-    defer parent_env.deinit();
-    var child_env = Env.init(gpa, &parent_env);
-    defer child_env.deinit();
+    var parent = try gardener.makeEnv(null);
+    var child = try gardener.makeEnv(parent);
 
     const foo = try gardener.makeSymbol("foo");
     const bar = try gardener.makeSymbol("bar");
 
     try testing.expectError(
         error.UnboundSymbol,
-        parent_env.set(foo, gardener.makeNil()),
+        parent.set(foo, gardener.makeNil()),
     );
 
-    try testing.expectError(error.UnboundSymbol, parent_env.get(foo));
+    try testing.expectError(error.UnboundSymbol, parent.get(foo));
 
-    try parent_env.def(foo, gardener.makeFalse());
+    try parent.def(foo, gardener.makeFalse());
     {
-        const parent_foo = try parent_env.get(foo);
-        const child_foo = try child_env.get(foo);
+        const parent_foo = try parent.get(foo);
+        const child_foo = try child.get(foo);
         try testing.expect(parent_foo.* == .f);
         try testing.expect(child_foo == parent_foo);
     }
 
-    try child_env.def(foo, try gardener.makeInteger(42));
+    try child.def(foo, try gardener.makeInteger(42));
     {
-        const parent_foo = try parent_env.get(foo);
-        const child_foo = try child_env.get(foo);
+        const parent_foo = try parent.get(foo);
+        const child_foo = try child.get(foo);
         try testing.expect(parent_foo.* == .f);
         try testing.expectEqual(42, child_foo.integer);
     }
 
-    try parent_env.def(foo, try gardener.makeSymbol("FOO"));
+    try parent.def(foo, try gardener.makeSymbol("FOO"));
     {
-        const parent_foo = try parent_env.get(foo);
-        const child_foo = try child_env.get(foo);
+        const parent_foo = try parent.get(foo);
+        const child_foo = try child.get(foo);
         try testing.expectEqualStrings("FOO", parent_foo.symbol);
         try testing.expectEqual(42, child_foo.integer);
     }
 
-    try parent_env.def(bar, gardener.makeNil());
-    try child_env.set(bar, try gardener.makePair(
+    try parent.def(bar, gardener.makeNil());
+    try child.set(bar, try gardener.makePair(
         try gardener.makeSymbol("bar"),
         try gardener.makeInteger(12345),
     ));
     {
-        const parent_bar = try parent_env.get(bar);
-        const child_bar = try child_env.get(bar);
+        const parent_bar = try parent.get(bar);
+        const child_bar = try child.get(bar);
         try testing.expectEqualStrings("bar", parent_bar.pair.car.symbol);
         try testing.expectEqual(12345, parent_bar.pair.cdr.integer);
         try testing.expect(child_bar == parent_bar);
