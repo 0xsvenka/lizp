@@ -99,6 +99,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "'a");
 
         const quote_a = try reader.parseQuote();
@@ -143,6 +144,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "00000000000032767");
 
         const n = try reader.parseInteger();
@@ -200,6 +202,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "()");
 
         const nil = try reader.parseParen();
@@ -210,6 +213,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "(1)");
 
         const list = try reader.parseParen();
@@ -224,6 +228,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "( foo . bar )");
 
         const list = try reader.parseParen();
@@ -238,6 +243,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "(foo (foo .bar) . bar)");
 
         const list = try reader.parseParen();
@@ -259,6 +265,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "(foo (1 . 2) ");
 
         const err = reader.parseParen();
@@ -269,6 +276,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "(. bar)");
 
         const err = reader.parseParen();
@@ -279,6 +287,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "(foo .)");
 
         const err = reader.parseParen();
@@ -289,6 +298,7 @@ pub const Reader = struct {
         const gpa = testing.allocator;
         var gardener = Gardener.init(gpa);
         defer gardener.deinit();
+
         var reader = Reader.init(&gardener, "(foo . 1 2)");
 
         const err = reader.parseParen();

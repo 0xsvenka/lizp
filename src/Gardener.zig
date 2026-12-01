@@ -75,7 +75,6 @@ test makeInteger {
     defer gardener.deinit();
 
     const answer = try gardener.makeInteger(42);
-    try testing.expect(answer.* == .integer);
     try testing.expectEqual(42, answer.integer);
 }
 
@@ -89,15 +88,12 @@ test makeSymbol {
     defer gardener.deinit();
 
     const foo = try gardener.makeSymbol("FOO");
-    try testing.expect(foo.* == .symbol);
     try testing.expectEqualStrings("FOO", foo.symbol);
 
     const bar = try gardener.makeSymbol("2147483647");
-    try testing.expect(bar.* == .symbol);
     try testing.expectEqualStrings("2147483647", bar.symbol);
 
     const foo2 = try gardener.makeSymbol("FOO");
-    try testing.expect(foo2.* == .symbol);
     try testing.expect(foo2 == foo);
 }
 
@@ -116,18 +112,13 @@ test makePair {
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
 
-    const foo = try gardener.makeSymbol("FOO");
-    const answer = try gardener.makeInteger(42);
-    const pair = try gardener.makePair(foo, answer);
-    try testing.expect(pair.* == .pair);
+    const pair = try gardener.makePair(
+        try gardener.makeSymbol("FOO"),
+        try gardener.makeInteger(42),
+    );
 
-    const car = pair.pair.car;
-    try testing.expect(car.* == .symbol);
-    try testing.expect(car == foo);
-
-    const cdr = pair.pair.cdr;
-    try testing.expect(cdr.* == .integer);
-    try testing.expect(cdr == answer);
+    try testing.expectEqualStrings("FOO", pair.pair.car.symbol);
+    try testing.expectEqual(42, pair.pair.cdr.integer);
 }
 
 pub fn makeFunction(

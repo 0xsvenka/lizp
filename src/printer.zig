@@ -39,6 +39,7 @@ test "print nil" {
     const gpa = testing.allocator;
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
+
     var buf: [16]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buf);
 
@@ -51,6 +52,7 @@ test "print true" {
     const gpa = testing.allocator;
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
+
     var buf: [16]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buf);
 
@@ -63,6 +65,7 @@ test "print false" {
     const gpa = testing.allocator;
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
+
     var buf: [16]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buf);
 
@@ -75,6 +78,7 @@ test "print an integer" {
     const gpa = testing.allocator;
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
+
     var buf: [16]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buf);
 
@@ -87,6 +91,7 @@ test "print a symbol" {
     const gpa = testing.allocator;
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
+
     var buf: [16]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buf);
 
@@ -99,6 +104,7 @@ test "print a list" {
     const gpa = testing.allocator;
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
+
     var buf: [16]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buf);
 
@@ -120,6 +126,7 @@ test "print an irregular list" {
     const gpa = testing.allocator;
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
+
     var buf: [16]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buf);
 
@@ -141,6 +148,7 @@ test "print a complicated form" {
     const gpa = testing.allocator;
     var gardener = Gardener.init(gpa);
     defer gardener.deinit();
+
     var buf: [32]u8 = undefined;
     var writer = std.Io.Writer.fixed(&buf);
 
