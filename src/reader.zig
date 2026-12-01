@@ -27,7 +27,7 @@ pub const Reader = struct {
     }
 
     fn peek(self: *const Reader) ?u8 {
-        if (self.pos < 0 or self.pos >= self.source.len) return null;
+        if (self.pos >= self.source.len) return null;
         return self.source[self.pos];
     }
 
