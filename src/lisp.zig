@@ -1,5 +1,7 @@
 const std = @import("std");
 
+const Env = @import("Env.zig");
+
 pub const LispObject = union(enum) {
     nil,
     t,
@@ -21,16 +23,6 @@ pub const Function = struct {
     params: *LispObject,
     body: *LispObject,
     env: *Env,
-};
-
-pub const Env = struct {
-    bindings: []Binding,
-    parent: *Env,
-};
-
-pub const Binding = struct {
-    id: *LispObject,
-    value: *LispObject,
 };
 
 /// Compares object identities.

@@ -33,6 +33,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run tests");
     const src_paths = [_][]const u8{
+        "src/Env.zig",
         "src/forms.zig",
         "src/Gardener.zig",
         "src/lisp.zig",

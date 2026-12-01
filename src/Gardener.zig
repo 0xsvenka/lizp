@@ -7,6 +7,7 @@ const std = @import("std");
 const testing = std.testing;
 pub const Error = std.mem.Allocator.Error;
 
+const Env = @import("Env.zig");
 const lisp = @import("lisp.zig");
 const LispObject = lisp.LispObject;
 
@@ -25,8 +26,8 @@ f: LispObject = .f,
 pub fn init(allocator: std.mem.Allocator) Gardener {
     return .{
         .allocator = allocator,
-        .allocated_objs = std.AutoHashMap(*const LispObject, void).init(allocator),
-        .symbol_table = SymbolTable.init(allocator),
+        .allocated_objs = .init(allocator),
+        .symbol_table = .init(allocator),
     };
 }
 
@@ -133,7 +134,7 @@ pub fn makeFunction(
     self: *Gardener,
     params: *LispObject,
     body: *LispObject,
-    env: *lisp.Env,
+    env: *Env,
 ) Error!*LispObject {
     return self.allocateObject(.{
         .function = .{
@@ -152,7 +153,7 @@ const SymbolTable = struct {
     fn init(allocator: std.mem.Allocator) SymbolTable {
         return .{
             .allocator = allocator,
-            .symbols_by_name = std.StringHashMap(*LispObject).init(allocator),
+            .symbols_by_name = .init(allocator),
         };
     }
 
