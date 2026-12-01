@@ -27,17 +27,12 @@ pub const Reader = struct {
     }
 
     fn peek(self: *const Reader) ?u8 {
-        if (self.pos < self.source.len) {
-            return self.source[self.pos];
-        } else {
-            return null;
-        }
+        if (self.pos < 0 or self.pos >= self.source.len) return null;
+        return self.source[self.pos];
     }
 
     fn advance(self: *Reader) void {
-        if (self.pos < self.source.len) {
-            self.pos += 1;
-        }
+        self.pos += 1;
     }
 
     fn skipWhitespace(self: *Reader) void {
@@ -168,6 +163,7 @@ pub const Reader = struct {
         return obj;
     }
 
+    /// Consumes the expected character.
     fn expect(self: *Reader, expected: u8) Error!void {
         self.skipWhitespace();
         const ch = self.peek() orelse return ReaderError.UnexpectedEOF;
