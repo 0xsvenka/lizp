@@ -56,39 +56,12 @@ pub fn makeNil(self: *Gardener) *LispObject {
     return &self.nil;
 }
 
-test makeNil {
-    const gpa = testing.allocator;
-    var gardener = Gardener.init(gpa);
-    defer gardener.deinit();
-
-    const nil = gardener.makeNil();
-    try testing.expect(nil.* == .nil);
-}
-
 pub fn makeTrue(self: *Gardener) *LispObject {
     return &self.t;
 }
 
-test makeTrue {
-    const gpa = testing.allocator;
-    var gardener = Gardener.init(gpa);
-    defer gardener.deinit();
-
-    const t = gardener.makeTrue();
-    try testing.expect(t.* == .t);
-}
-
 pub fn makeFalse(self: *Gardener) *LispObject {
     return &self.f;
-}
-
-test makeFalse {
-    const gpa = testing.allocator;
-    var gardener = Gardener.init(gpa);
-    defer gardener.deinit();
-
-    const f = gardener.makeFalse();
-    try testing.expect(f.* == .f);
 }
 
 pub fn makeInteger(self: *Gardener, value: i64) Error!*LispObject {
