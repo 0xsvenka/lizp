@@ -15,13 +15,12 @@ const Gardener = @This();
 
 allocator: std.mem.Allocator,
 symbol_table: SymbolTable,
-/// This field tracks `LispObject`s that are dynamically allocated by the `Gardener`.
-/// Not including symbols, which are managed by `symbol_table`.
+/// Tracks `LispObject`s that are dynamically allocated by the
+/// `Gardener` itself; does not include `nil`, `t`, `f`, or symbols.
 /// Used for GC purpose.
-objs: std.AutoHashMap(*const LispObject, void),
-/// This field tracks `Env`s that are dynamically allocated by the `Gardener`.
-/// Used for GC purpose.
-envs: std.AutoHashMap(*Env, void),
+objs: std.ArrayList(*const LispObject),
+/// Tracks `Env`s for GC purpose.
+envs: std.ArrayList(*Env),
 
 nil: LispObject = .nil,
 t: LispObject = .t,
@@ -31,25 +30,22 @@ pub fn init(allocator: std.mem.Allocator) Gardener {
     return .{
         .allocator = allocator,
         .symbol_table = .init(allocator),
-        .objs = .init(allocator),
-        .envs = .init(allocator),
+        .objs = .empty,
+        .envs = .empty,
     };
 }
 
 pub fn deinit(self: *Gardener) void {
-    var envs_iter = self.envs.keyIterator();
-    while (envs_iter.next()) |ptr| {
-        const env = ptr.*;
+    for (self.envs.items) |env| {
         env.deinit();
         self.allocator.destroy(env);
     }
-    self.envs.deinit();
+    self.envs.deinit(self.allocator);
 
-    var objs_iter = self.objs.keyIterator();
-    while (objs_iter.next()) |ptr| {
-        self.allocator.destroy(ptr.*);
+    for (self.objs.items) |obj| {
+        self.allocator.destroy(obj);
     }
-    self.objs.deinit();
+    self.objs.deinit(self.allocator);
 
     self.symbol_table.deinit();
 }
@@ -61,7 +57,7 @@ pub fn makeEnv(self: *Gardener, parent: ?*Env) Error!*Env {
     ptr.* = .init(self.allocator, parent);
     errdefer ptr.deinit();
 
-    try self.envs.put(ptr, {});
+    try self.envs.append(self.allocator, ptr);
     return ptr;
 }
 
@@ -71,7 +67,7 @@ fn allocateObject(self: *Gardener, obj: LispObject) Error!*LispObject {
 
     ptr.* = obj;
 
-    try self.objs.put(ptr, {});
+    try self.objs.append(self.allocator, ptr);
     return ptr;
 }
 
