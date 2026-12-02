@@ -139,14 +139,14 @@ test makePair {
     try testing.expectEqual(42, pair.pair.cdr.integer);
 }
 
-pub fn makeFunction(
+pub fn makeProcedure(
     self: *Gardener,
     params: *LispObject,
     body: *LispObject,
     env: *Env,
 ) Error!*LispObject {
     return self.allocateObject(.{
-        .function = .{
+        .procedure = .{
             .params = params,
             .body = body,
             .env = env,

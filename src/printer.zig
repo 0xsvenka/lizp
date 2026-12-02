@@ -11,7 +11,7 @@ pub fn printObject(writer: *std.Io.Writer, obj: *const LispObject) Error!void {
         .nil => try writer.writeAll("()"),
         .t => try writer.writeAll("#t"),
         .f => try writer.writeAll("#f"),
-        .function => try writer.writeAll("<function>"),
+        .procedure => try writer.writeAll("#<procedure>"),
         .integer => |value| try writer.print("{}", .{value}),
         .symbol => |value| try writer.print("{s}", .{value}),
         .pair => |pair| {
