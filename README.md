@@ -2,20 +2,51 @@
 
 A simple Lisp implementation, written in Zig.
 
-## TODOs
+## TODO
+
+- Lisp exception system
+- Refactor errors, unify error type style in files
+- Refactor tests, make them more unified, more "unit", more concise
+- Primitive procedures
+- Decide whether to change `Env` impl from hashmap to arraylist
+- Evaluator
+
+### Less urgent
 
 - Handle cyclic pairs (e.g., `(set-cdr! a a)`)
 - Complete the reader
-- Add tests
-
-### Less emergent
-
-- Error details in `Gardener` and `Reader`
-- Lisp exception system
+  - Flawed integer parsing
+  - Quasiquote
+  - Refactor reader, it's still somewhat messy
+- Error details in `Reader`
 - Garbage collection
   - Currently, `Gardener` simply frees everything at `deinit()`
 
 ## Style guide
+
+### Control flow
+
+Simple, special cases (e.g., early returns) go first.
+
+No `else` branch directly following `return`, i.e., write `if A then return end B` instead of `if A then return else B end`.
+
+### Tests
+
+Unit tests should be "unit". Don't depend on too much stuff outside the same file.
+
+Extremely simple things don't need unnecessary testing.
+
+TODO: When to test against OOM (`testing.checkAllAllocationFailures`)?
+
+### Doc comments
+
+Only give necessary additional information, DRY.
+
+### Blank lines
+
+Use blank lines to group strongly related statements, esp. when there are multiple such groups. Do not overuse.
+
+Prefer a blank line after `errdefer` statement. This makes it visually easier to analyze on-error control paths.
 
 ### Structs
 
