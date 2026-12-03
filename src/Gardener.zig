@@ -55,10 +55,36 @@ pub fn makeEnv(self: *Gardener, parent: ?*Env) Error!*Env {
     errdefer self.allocator.destroy(ptr);
 
     ptr.* = .init(self.allocator, parent);
+    // Seems unnecessary!
+    // A freshly initialized Env doesn't own any memory,
+    // so deinit does nothing.
+    // Comment out this errdefer, and the test still passes.
     errdefer ptr.deinit();
 
     try self.envs.append(self.allocator, ptr);
     return ptr;
+}
+
+test makeEnv {
+    try testing.checkAllAllocationFailures(
+        testing.allocator,
+        testMakeEnvImpl,
+        .{},
+    );
+}
+fn testMakeEnvImpl(allocator: std.mem.Allocator) !void {
+    var gardener = Gardener.init(allocator);
+    defer gardener.deinit();
+
+    const chaos = try gardener.makeEnv(null);
+    const gaia = try gardener.makeEnv(null);
+    const rhea = try gardener.makeEnv(gaia);
+    const hera = try gardener.makeEnv(rhea);
+    const ares = try gardener.makeEnv(hera);
+    const hebe = try gardener.makeEnv(hera);
+    _ = chaos;
+    _ = ares;
+    _ = hebe;
 }
 
 fn allocateObject(self: *Gardener, obj: LispObject) Error!*LispObject {
@@ -66,7 +92,6 @@ fn allocateObject(self: *Gardener, obj: LispObject) Error!*LispObject {
     errdefer self.allocator.destroy(ptr);
 
     ptr.* = obj;
-
     try self.objs.append(self.allocator, ptr);
     return ptr;
 }
@@ -180,19 +205,41 @@ const SymbolTable = struct {
     /// Returns the unique symbol of the given name,
     /// allocating the symbol if it doesn't exist yet.
     fn intern(self: *SymbolTable, name: []const u8) Error!*LispObject {
-        if (self.symbols_by_name.get(name)) |symbol| {
-            return symbol;
-        }
+        const result = try self.symbols_by_name.getOrPut(name);
+        if (result.found_existing) return result.value_ptr.*;
+        errdefer _ = self.symbols_by_name.remove(name);
 
         const name_owned = try self.allocator.dupe(u8, name);
         errdefer self.allocator.free(name_owned);
 
         const symbol = try self.allocator.create(LispObject);
-        errdefer self.allocator.destroy(symbol);
-
         symbol.* = .{ .symbol = name_owned };
-
-        try self.symbols_by_name.put(name_owned, symbol);
+        result.key_ptr.* = name_owned;
+        result.value_ptr.* = symbol;
         return symbol;
+    }
+
+    test intern {
+        try testing.checkAllAllocationFailures(
+            testing.allocator,
+            testInternImpl,
+            .{},
+        );
+    }
+    fn testInternImpl(allocator: std.mem.Allocator) !void {
+        var symbol_table = SymbolTable.init(allocator);
+        defer symbol_table.deinit();
+
+        const foo = try symbol_table.intern("FOO");
+        try testing.expectEqualStrings("FOO", foo.symbol);
+
+        const foo2 = try symbol_table.intern("FOO");
+        try testing.expect(foo2 == foo);
+
+        const bar = try symbol_table.intern("bar");
+        try testing.expectEqualStrings("bar", bar.symbol);
+
+        const foo3 = try symbol_table.intern("FOO");
+        try testing.expect(foo3 == foo);
     }
 };
